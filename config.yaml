@@ -1,0 +1,43 @@
+# Skool Archiver configuration.
+# Every value here can be overridden by an environment variable prefixed with
+# SKOOL_ARCHIVER_ (e.g. SKOOL_ARCHIVER_HEADLESS=false).
+
+# Base URL of the platform. Only change if Skool moves domains.
+base_url: "https://www.skool.com"
+
+# --- Storage -------------------------------------------------------------
+database_path: "data/archive.db"
+download_dir: "data/downloads"
+# Where the persisted Playwright login session (cookies/localStorage) lives.
+storage_state_path: "data/state/storage_state.json"
+
+# --- Browser -------------------------------------------------------------
+headless: true
+# Slow motion in ms — useful when debugging selectors interactively.
+slow_mo_ms: 0
+# Optional: path to a Chromium/Chrome binary. Leave blank to let Playwright use
+# the browser it manages (run `playwright install chromium` once after setup).
+# browser_executable_path: "/usr/bin/chromium"
+# Number of concurrent page workers used while crawling lessons.
+parallel_workers: 3
+
+# --- Timeouts & retries --------------------------------------------------
+# Milliseconds for individual page navigations / selector waits.
+page_timeout_ms: 30000
+navigation_timeout_ms: 45000
+# How many times to retry a transient failure before skipping the item.
+retry_count: 3
+# Base backoff (seconds); grows exponentially per attempt.
+retry_backoff_seconds: 2.0
+# Politeness delay between page loads (seconds) to avoid hammering the server.
+request_delay_seconds: 1.0
+
+# --- Behaviour -----------------------------------------------------------
+# Download attachments that the UI exposes as normal download links.
+download_attachments: true
+# Capture visible comment threads on each lesson.
+capture_comments: true
+
+# --- Logging -------------------------------------------------------------
+log_level: "INFO"        # DEBUG, INFO, WARNING, ERROR
+log_file: "data/archiver.log"
