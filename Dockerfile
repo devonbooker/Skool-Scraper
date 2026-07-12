@@ -17,9 +17,11 @@ ENV SKOOL_ARCHIVER_DATABASE_PATH=/data/archive.db \
 WORKDIR /app
 
 # Install the package first (cached unless deps change).
+# Install web + postgres extras so the image can talk to either SQLite (default)
+# or a PostgreSQL cluster (set DATABASE_URL) without rebuilding.
 COPY pyproject.toml README.md ./
 COPY skool_archiver ./skool_archiver
-RUN pip install ".[web]"
+RUN pip install ".[web,postgres]"
 
 # Install Chromium + its system dependencies for the resolved Playwright version.
 RUN playwright install --with-deps chromium

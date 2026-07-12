@@ -41,6 +41,9 @@ web = [
     "apscheduler>=3.10",
     "python-multipart>=0.0.9",
 ]
+postgres = [
+    "psycopg[binary]>=3.1",
+]
 
 [project.scripts]
 archive = "skool_archiver.cli:app"

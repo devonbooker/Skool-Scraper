@@ -55,6 +55,11 @@ class Settings(BaseSettings):
 
     # Storage
     database_path: Path = Path("data/archive.db")
+    # Full SQLAlchemy URL override. When set, it wins over ``database_path`` and
+    # lets you point at PostgreSQL, e.g. a Fly Postgres cluster. Source it from
+    # SKOOL_ARCHIVER_DATABASE_URL, or the bare DATABASE_URL that
+    # `fly postgres attach` injects (handled in load_settings).
+    database_url_override: str | None = None
     download_dir: Path = Path("data/downloads")
     storage_state_path: Path = Path("data/state/storage_state.json")
 
@@ -87,7 +92,9 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        """SQLAlchemy URL for the configured SQLite database."""
+        """SQLAlchemy URL: the override if provided, else the SQLite file."""
+        if self.database_url_override:
+            return normalize_database_url(self.database_url_override)
         return f"sqlite:///{self.database_path}"
 
     def ensure_directories(self) -> None:
@@ -97,6 +104,21 @@ class Settings(BaseSettings):
         self.storage_state_path.parent.mkdir(parents=True, exist_ok=True)
         if self.log_file is not None:
             self.log_file.parent.mkdir(parents=True, exist_ok=True)
+
+
+def normalize_database_url(url: str) -> str:
+    """Normalise a database URL to a driver SQLAlchemy 2.0 accepts.
+
+    Fly Postgres (and Heroku-style providers) hand out ``postgres://`` URLs,
+    which SQLAlchemy 2.0 rejects, and a bare ``postgresql://`` defaults to the
+    psycopg2 driver. We pin the psycopg (v3) driver so the ``postgres`` extra is
+    all that's needed. SQLite / other URLs pass through unchanged.
+    """
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
 
 
 def _load_yaml(config_path: Path) -> dict[str, Any]:
@@ -128,6 +150,17 @@ def load_settings(config_path: Path | str = DEFAULT_CONFIG_PATH) -> Settings:
         if env_key.startswith(prefix):
             field = env_key[len(prefix):].lower()
             merged[field] = env_val
+
+    # `database_url` is a read-only property; the writable field is
+    # `database_url_override`. Map SKOOL_ARCHIVER_DATABASE_URL onto it, then fall
+    # back to the bare DATABASE_URL that `fly postgres attach` (and Heroku-style
+    # providers) inject. Precedence: SKOOL_ARCHIVER_DATABASE_URL > DATABASE_URL.
+    explicit_url = merged.pop("database_url", None)
+    bare_db_url = os.environ.get("DATABASE_URL")
+    if explicit_url:
+        merged["database_url_override"] = explicit_url
+    elif bare_db_url and "database_url_override" not in merged:
+        merged["database_url_override"] = bare_db_url
 
     settings = Settings(**merged)
     settings.credentials = Credentials()

@@ -53,7 +53,7 @@ class Application:
         self.settings = settings or get_settings()
         configure_logging(self.settings.log_level, self.settings.log_file)
         self.settings.ensure_directories()
-        self.database = Database.from_path(self.settings.database_path)
+        self.database = Database(self.settings.database_url)
         self.database.create_all()
 
     # -- auth -------------------------------------------------------------- #
