@@ -1,0 +1,44 @@
+# Fly.io configuration for the Skool Archiver cloud app.
+# The app name is set at launch time (`fly apps create`) and written here.
+
+app = "skool-archiver-db"
+primary_region = "dfw"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # Data paths inside the mounted volume (also set in the Dockerfile).
+  SKOOL_ARCHIVER_DATABASE_PATH = "/data/archive.db"
+  SKOOL_ARCHIVER_DOWNLOAD_DIR = "/data/downloads"
+  SKOOL_ARCHIVER_STORAGE_STATE_PATH = "/data/state/storage_state.json"
+  SKOOL_ARCHIVER_LOG_FILE = "/data/archiver.log"
+  SKOOL_ARCHIVER_HEADLESS = "true"
+  # Set >0 to auto-sync every N hours. Requires min_machines_running = 1 below,
+  # otherwise the machine sleeps between requests and the schedule can't fire.
+  SYNC_INTERVAL_HOURS = "0"
+
+# Persistent storage for the SQLite DB, downloads and the login session.
+[[mounts]]
+  source = "skool_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  # Bump to 1 for hands-off scheduled syncing (keeps one machine always on).
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+    method = "GET"
+    path = "/healthz"
+
+# Chromium needs headroom; downloads/parsing add a little more.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "2048"

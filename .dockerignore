@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+data
+*.log
+.env
+skool_archiver.egg-info
+tests
+docs
+htmlcov
+.coverage

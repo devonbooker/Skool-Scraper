@@ -35,9 +35,16 @@ dev = [
     "ruff>=0.4",
     "mypy>=1.10",
 ]
+web = [
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.30",
+    "apscheduler>=3.10",
+    "python-multipart>=0.0.9",
+]
 
 [project.scripts]
 archive = "skool_archiver.cli:app"
+archive-web = "skool_archiver.web:run"
 
 [tool.setuptools.packages.find]
 include = ["skool_archiver*"]
@@ -59,6 +66,8 @@ ignore = ["UP042"]
 [tool.ruff.lint.per-file-ignores]
 # B008: calling typer.Option/Argument in defaults is the documented Typer idiom.
 "skool_archiver/cli.py" = ["B008"]
+# E501: inline HTML string literals legitimately exceed the line limit.
+"skool_archiver/web.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"

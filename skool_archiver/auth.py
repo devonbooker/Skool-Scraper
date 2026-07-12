@@ -201,6 +201,37 @@ class BrowserSession:
             await page.close()
 
 
+def seed_storage_state_from_env(settings: Settings) -> bool:
+    """Seed the saved login session from a base64 env var, if provided.
+
+    Set ``SKOOL_STORAGE_STATE_B64`` to the base64-encoded contents of a
+    ``storage_state.json`` produced by a local ``archive login``. This lets a
+    cloud deployment reuse a session established interactively on your own
+    machine, avoiding a fresh (and easily-challenged) headless login from a
+    datacenter IP. Returns True if a session was written.
+    """
+    import base64
+    import os
+
+    encoded = os.environ.get("SKOOL_STORAGE_STATE_B64")
+    if not encoded:
+        return False
+    path = settings.storage_state_path
+    if path.exists():
+        return False  # never clobber an existing (possibly newer) session
+    try:
+        raw = base64.b64decode(encoded)
+        # Validate it is JSON before writing.
+        json.loads(raw)
+    except (ValueError, json.JSONDecodeError) as exc:
+        logger.warning("SKOOL_STORAGE_STATE_B64 is not valid base64 JSON: %s", exc)
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    logger.info("Seeded login session from SKOOL_STORAGE_STATE_B64 -> %s", path)
+    return True
+
+
 def storage_state_summary(path: Path) -> dict:
     """Return a small, non-sensitive summary of a saved storage state file."""
     if not path.exists():
