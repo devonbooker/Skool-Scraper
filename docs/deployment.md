@@ -31,6 +31,13 @@ base64 -w0 data/state/storage_state.json          # Linux
 base64 data/state/storage_state.json | tr -d '\n' # macOS
 ```
 
+On **Windows (PowerShell)** there is no `base64` — encode in-process instead
+(see the full Windows walkthrough below):
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("data\state\storage_state.json"))
+```
+
 Set the output as the `SKOOL_STORAGE_STATE_B64` secret (below). On startup the
 app writes it to `/data/state/storage_state.json` and reuses that session.
 Re-seed whenever the session expires.
@@ -39,7 +46,51 @@ Re-seed whenever the session expires.
 secrets and let the app log in from Fly. Simpler, but subject to the challenges
 above — use only if your account has no 2FA and Skool doesn't block the IP.
 
-## One-time deploy
+## Windows (PowerShell) walkthrough
+
+Windows has no `base64`/`openssl` and activates virtualenvs differently. Run
+everything below in **PowerShell** (not cmd). If activation is blocked by the
+execution policy, either run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
+first, or just call `.venv\Scripts\python.exe` directly instead of activating.
+
+```powershell
+# 1. Set up the project locally (Python 3.12+).
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[web]"
+playwright install chromium
+
+# 2. Put your NEW Skool credentials in .env (local only, git-ignored).
+Copy-Item .env.example .env
+notepad .env            # set SKOOL_EMAIL / SKOOL_PASSWORD
+
+# 3. Log in once to create the session file. If you have 2FA, show the browser:
+$env:SKOOL_ARCHIVER_HEADLESS = "false"
+archive login           # complete any 2FA; creates data\state\storage_state.json
+
+# 4. Install flyctl and sign in to your Fly account.
+iwr https://fly.io/install.ps1 -useb | iex
+# add it to PATH for this session (the installer prints the exact path):
+$env:PATH = "$HOME\.fly\bin;$env:PATH"
+fly version
+fly auth login
+
+# 5. Encode the session + generate a sync token, then set them as secrets.
+$b64   = [Convert]::ToBase64String([IO.File]::ReadAllBytes("data\state\storage_state.json"))
+$token = -join (1..16 | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
+fly secrets set --app skool-archiver-db SKOOL_STORAGE_STATE_B64="$b64" SYNC_TRIGGER_TOKEN="$token"
+Write-Host "Your sync token (save this): $token"
+
+# 6. Trigger a first sync.
+Invoke-RestMethod -Method Post `
+  -Uri https://skool-archiver-db.fly.dev/sync `
+  -Headers @{ "X-Sync-Token" = $token }
+```
+
+Re-run steps 3 and 5 whenever the saved session expires. To manage the archive
+remotely: `fly ssh console --app skool-archiver-db -C "archive stats"`.
+
+## One-time deploy (Linux/macOS)
 
 ```bash
 # 0. Authenticate flyctl (or export FLY_API_TOKEN).
